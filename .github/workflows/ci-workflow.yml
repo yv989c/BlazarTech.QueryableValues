@@ -20,7 +20,6 @@ env:
   # Official NuGet Feed settings
   NUGET_FEED: https://api.nuget.org/v3/index.json
   NUGET_USER: yv989c
-  NUGET_TOKEN: ${{ secrets.NUGET_KEY }}
 
 jobs:
   build:
@@ -51,23 +50,41 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/develop'
     runs-on: windows-2022
+    permissions:
+      id-token: write # Required by NuGet Trusted Publishing (OIDC)
     steps:
       - name: Download Artifact
         uses: actions/download-artifact@v7
         with:
           name: nupkg
+      - name: NuGet Login
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ env.NUGET_USER }}
       - name: Push to NuGet Feed
+        env:
+          NUGET_TOKEN: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           dotnet nuget push "**/*.nupkg" --api-key $env:NUGET_TOKEN --source $env:NUGET_FEED --skip-duplicate
   deploy:
     needs: build
     if: github.event_name == 'release'
     runs-on: windows-2022
+    permissions:
+      id-token: write # Required by NuGet Trusted Publishing (OIDC)
     steps:
       - name: Download Artifact
         uses: actions/download-artifact@v7
         with:
           name: nupkg
+      - name: NuGet Login
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ env.NUGET_USER }}
       - name: Push to NuGet Feed
+        env:
+          NUGET_TOKEN: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           dotnet nuget push "**/*.nupkg" --api-key $env:NUGET_TOKEN --source $env:NUGET_FEED --skip-duplicate
